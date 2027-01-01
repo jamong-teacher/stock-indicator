@@ -1,0 +1,35 @@
+name: Update DCInside Stockus Data
+
+on:
+  schedule:
+    - cron: '*/10 * * * *' # 10분마다 자동 실행
+  workflow_dispatch:       # 수동 실행 버튼 활성화
+
+permissions:
+  contents: write          # data.json 자동 저장 권한
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: Run scraper
+        run: python scraper.py
+
+      - name: Commit and push data.json
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update stockus data"
+          git push
