@@ -6,10 +6,12 @@ import requests
 from bs4 import BeautifulSoup
 
 GALLERY_ID = "stockus"
-URL = f"https://gall.dcinside.com/mgallery/board/lists/?id={GALLERY_ID}"
+URL = f"https://m.dcinside.com/board/{GALLERY_ID}"
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Referer": "https://gall.dcinside.com/"
+    "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-S908N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": "https://m.dcinside.com/"
 }
 DATA_FILE = "data.json"
 WINDOW_SECONDS = 3600  # 최근 1시간 유지
@@ -67,22 +69,23 @@ def score_title(title: str):
 
 def fetch_posts():
     resp = requests.get(URL, headers=HEADERS, timeout=15)
+    print(f"응답 코드: {resp.status_code}")
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
-    rows = soup.select("tr.ub-content.us-post")
+    items = soup.select("ul.gall-detail-lst li")
     now = time.time()
     posts = []
 
-    for row in rows:
-        if row.get("data-type", "") in ("icon_notice", "icon_survey", "icon_ad"):
+    for item in items:
+        link = item.select_one("a.lt")
+        title_tag = item.select_one("span.subjectin")
+        if not link or not title_tag:
             continue
-        num_tag = row.select_one("td.gall_num")
-        title_tag = row.select_one("td.gall_tit a")
-        if not num_tag or not title_tag:
+        href = link.get("href", "")
+        match = re.search(r"/board/stockus/(\d+)", href)
+        if not match:
             continue
-        post_id = num_tag.get_text(strip=True)
-        if not post_id.isdigit():
-            continue
+        post_id = match.group(1)
         title = title_tag.get_text(strip=True)
         weight, kw = score_title(title)
         posts.append({
@@ -92,6 +95,7 @@ def fetch_posts():
             "keyword": kw,
             "ts": now
         })
+    print(f"수집된 게시글 수: {len(posts)}개")
     return posts
 
 def main():
